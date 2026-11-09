@@ -60,7 +60,7 @@ PASS  acc #0 (row 0, col 0) = ...
 ## Results (LibreLane, Sky130, sky130_fd_sc_hd)
 <!-- Use numbers from a CLEAN run only (no setup violations in any corner). -->
 
-| Metric | Value |
+<!--| Metric | Value |
 |---|---|
 | Clock | ___ MHz |
 | Setup slack (worst corner) | ___ ns |
@@ -68,7 +68,7 @@ PASS  acc #0 (row 0, col 0) = ...
 | Std-cell area | ___ µm² |
 | Die size | ___ × ___ µm |
 | Power | ___ mW |
-| DRC / LVS errors | 0 / 0 |
+| DRC / LVS errors | 0 / 0 |-->
 
 <!-- One or two sentences on the critical path and the PPA trade-off you saw
      (relaxing the clock reduced area and power). -->
@@ -103,5 +103,3 @@ docs/     diagrams, paper (PDF)
 - [ ] Zybo demo with Pcam (gesture recognition)
 - [ ] Rover / drone integration
 
-## Author
-_Your name_ · _LinkedIn_ · _email_
