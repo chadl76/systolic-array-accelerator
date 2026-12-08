@@ -107,4 +107,4 @@ The full-custom files expect the SKY130 PDK and the open-source tools, for examp
 
 ## Author
 
-**Chad Lucas**, Electrical Engineering, University of North Dakota
+**Chad Lucas**
