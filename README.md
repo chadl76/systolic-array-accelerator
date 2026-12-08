@@ -12,7 +12,7 @@ A signed 8×8 multiply-accumulate (MAC) systolic array, the same architecture as
 
 Neural networks run on billions of multiply-accumulate operations. A systolic array does them efficiently by reading each value from memory once and passing it from one processing element (PE) to the next. This project builds a 4×4 array of signed 8×8 MAC PEs entirely at the transistor level:
 
-- **34,432 hand-placed transistors** in a **0.71 mm²** core
+- **34,432 transistors built from hand-drawn cells** in a **0.71 mm²** core
 - **LVS clean at every level**, up to the full array (1,088 devices and 2,708 nets matched)
 - **Parasitic extraction** and post-layout simulation of the multiplier
 - Built only with **free, open-source tools**: xschem, ngspice, Magic and netgen on the SKY130 PDK
