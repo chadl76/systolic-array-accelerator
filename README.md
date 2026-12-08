@@ -129,7 +129,7 @@ The full-custom files expect the SKY130 PDK and the open-source tools, for examp
 
 - [ ] Static timing report and side-by-side PPA: hand layout vs. standard-cell version
 - [ ] Faster array: transistor sizing, buffered b lines and a pipelined multiplier
-- [ ] FPGA version on a Zybo Z7-20 for a moving rover project
+- [ ] FPGA version on a Zybo Z7-20
 
 ## Author
 
