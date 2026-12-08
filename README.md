@@ -1,105 +1,136 @@
-# 4×4 Systolic Array AI Accelerator
+# 4×4 Systolic Array AI Accelerator in SKY130
 
+A signed 8×8 multiply-accumulate (MAC) systolic array, the same architecture as Google’s TPU at a much smaller scale, **designed transistor by transistor** in the open-source SkyWater SKY130 130 nm process and verified layout-versus-schematic (LVS) clean up to the full 4×4 array.
 
-An int8 systolic array accelerator for neural-network matrix multiplication, verified against a NumPy golden model and taken from Verilog to a DRC/LVS-clean SkyWater 130 nm layout.
+![Animated dataflow through the 4×4 systolic array](docs/images/dataflow.gif)
 
-
-![Layout of the 4x4 array on Sky130](docs/layout.png)
+*a values move right and b weights move down, one PE per clock. Each PE lights up while it multiplies and adds, then holds one entry of C = A × B. The full result takes 10 clocks.*
 
 ---
 
 ## Overview
-Drones performing real-time vision must run neural networks whose workload is dominated
-by matrix multiplication, which is slow and power-hungry on a general-purpose processor.
-This project is a 4x4 systolic array accelerator that offloads that work: sixteen identical
-processing elements multiply two 4x4 matrices of 8-bit integers, each accumulating into a
-32-bit result. It was verified with a self-checking testbench against a NumPy golden model
-(16/16 outputs match), and implemented with the open-source LibreLane flow on SkyWater
-130 nm: a DRC- and LVS-clean layout of 10,570 standard cells that meets timing in every
-corner at 33 MHz and draws 5.9 mW.
 
+Neural networks run on billions of multiply-accumulate operations. A systolic array does them efficiently by reading each value from memory once and passing it from one processing element (PE) to the next. This project builds a 4×4 array of signed 8×8 MAC PEs entirely at the transistor level:
 
-## Why a systolic array?
+- **34,432 hand-placed transistors** in a **0.71 mm²** core
+- **LVS clean at every level**, up to the full array (1,088 devices and 2,708 nets matched)
+- **Parasitic extraction** and post-layout simulation of the multiplier
+- Built only with **free, open-source tools**: xschem, ngspice, Magic and netgen on the SKY130 PDK
 
-**Data reuse.** Each number is read from memory once and passed along from PE to PE,
-instead of every PE reading it from memory itself. In a 4x4 array, that's 4x fewer
-memory reads for each input, and since memory reads cost far more energy than passing
-a value to a neighbor, it saves a lot of power. Imagine you're at a dinner table:
-someone passes the bowl down the table, instead of everyone walking to the kitchen
-to get the side dish.
+📄 **[Read the full IEEE-style paper](docs/Systolic_Array_IEEE_Paper.pdf)** · 🎞️ **[View the presentation](docs/Systolic_Array_Presentation.pdf)**
+
+## Where it fits inside Google’s TPU
+
+![Where our chip fits inside Google's TPU](docs/images/tpu_big_picture.png)
 
 ## Architecture
-![Top-level block diagram](docs/block_diagram.png)
 
-<!-- Explain in a few bullets:
-     - Inputs: A_in[31:0] (4 int8 rows), B_in[31:0] (4 int8 columns)
-     - 16 identical PEs: acc += a*b, pass a right, pass b down
-     - Output: acc_all[511:0] = 16 × 32-bit results
-     - Latency: 3N − 2 = 10 cycles for a 4×4 -->
+The design is built bottom-up, one verified level at a time:
 
-| Parameter | Value |
+| Level | What it is |
 |---|---|
-| Matrix size | 4×4 |
-| Input format | int8 (signed) |
-| Accumulator | 32-bit |
-| Latency | 10 cycles |
-| Target platforms | Zybo Z7-20 FPGA, SkyWater 130 nm ASIC |
+| **4×4 array** | 16 PEs in a grid: 16 MACs every clock, output-stationary dataflow |
+| **Processing element (PE)** | Signed 8×8 multiplier + 20-bit accumulator + input registers |
+| **8×8 multiplier** | 64 partial-product cells; Baugh-Wooley method for two’s-complement numbers |
+| **Partial-product cell** | 34 transistors: a 6-transistor AND gate + a 28-transistor mirror full adder |
+| **Accumulator** | 20 slices, each a SKY130 standard-cell full adder, D flip-flop and NOR clear gate |
 
-## Verification
-<!-- Describe the flow in 3 steps and show proof (paste the PASS output or a waveform screenshot):
-     1. golden/golden_4x4.py makes random A, B and computes C = A @ B (NumPy)
-     2. it writes the per-cycle input schedule + expected outputs to .mem files
-     3. tb/tb_array_4x4.v feeds the array and checks all 16 outputs -->
-
-```
-PASS  acc #0 (row 0, col 0) = ...
-...
-=== ALL 16 PASSED: array matches NumPy ===
-```
-
-## Results (LibreLane, Sky130, sky130_fd_sc_hd)
-<!-- Use numbers from a CLEAN run only (no setup violations in any corner). -->
-
-<!--| Metric | Value |
+| Schematic (xschem) | Layout (Magic) |
 |---|---|
-| Clock | ___ MHz |
-| Setup slack (worst corner) | ___ ns |
-| Standard cells | ___ |
-| Std-cell area | ___ µm² |
-| Die size | ___ × ___ µm |
-| Power | ___ mW |
-| DRC / LVS errors | 0 / 0 |-->
+| ![Partial-product cell schematic](docs/images/pp_cell_schematic.png) | ![Partial-product cell layout](docs/images/pp_cell_layout.png) |
+| ![Mirror full adder](docs/images/mirror_adder.png) | ![PE layout, labeled](docs/images/pe_layout_labeled.png) |
 
-<!-- One or two sentences on the critical path and the PPA trade-off you saw
-     (relaxing the clock reduced area and power). -->
+![Full 4×4 array layout in Magic](docs/images/array4x4_layout.png)
 
-## How to run
+## Results
+
+| Metric | Pre-layout | Post-layout |
+|---|---|---|
+| Max clock (multiplier path) | ≈ 300 MHz | ≈ 46 MHz |
+| Worst-case delay (b0 → P15) | 3.3 ns | 21.7 ns |
+| Power per PE | 254 µW | ≈ 628 µW (estimated) |
+| Array power (16 PEs) | ≈ 4.1 mW | ≈ 10 mW (estimated) |
+| Core area | 0.71 mm² | 0.71 mm² |
+| Transistors | 34,432 | 34,432 |
+
+Post-layout power is scaled from the extracted multiplier (2.47× its schematic power), because the full array was too large to extract on our machine. Most of the post-layout slowdown comes from the layout’s longer drawn transistors (L = 0.4 µm vs 0.15 µm in the schematic); wire capacitance adds the rest, worst on the long b input lines (≈ 36 fF across 365 µm).
+
+![Post-layout multiplier timing](docs/images/postlayout_timing.png)
+
+### LVS (netgen)
+
+| Cell | Devices | Nets | Result |
+|---|---|---|---|
+| PE register | 8 = 8 | 27 = 27 | Match |
+| Accumulator | 20 = 20 | 60 = 60 | Match |
+| 8×8 multiplier | 65 = 65 | 147 = 147 | Match |
+| PE | 68 = 68 | 185 = 185 | Match |
+| **4×4 array** | **1,088 = 1,088** | **2,708 = 2,708** | **Match** |
+
+## Digital version (Verilog → LibreLane)
+
+The same 4×4 array was also written in Verilog and taken through the open-source LibreLane flow on SKY130 standard cells (`sky130_fd_sc_hd`), as a comparison with the hand layout.
+
+| Metric | Value |
+|---|---|
+| Verification | Self-checking testbench vs. NumPy golden model: **16/16 outputs match** |
+| Standard cells | 10,570 |
+| Clock | 33 MHz, timing met in every corner |
+| Power | 5.9 mW |
+| DRC / LVS | Clean |
+
+![Standard-cell layout from LibreLane](docs/layout.png)
+
 ```bash
 # 1. Make test data (golden model)
-cd golden
-python3 golden_4x4.py            # change SEED inside for a new random test
+cd golden && python3 golden_4x4.py
 
-# 2. Simulate (Vivado): add rtl/ and tb/ to a project, set tb_array_4x4 as top,
+# 2. Simulate: add rtl/ and tb/ to a Vivado project, set tb_array_4x4 as top,
 #    update the $readmemh paths, then Run Behavioral Simulation
 
 # 3. Build the layout (inside the IIC-OSIC-TOOLS Docker image)
-cd asic
-librelane config.yaml
+cd asic && librelane config.yaml
 ```
+
+## Design flow (full-custom)
+
+1. **Schematic** in xschem
+2. **Simulate** in ngspice
+3. **Layout** by hand in Magic
+4. **DRC** against the SKY130 rules
+5. **LVS** with netgen
+6. **Parasitic extraction** in Magic and post-layout simulation in ngspice
 
 ## Repository structure
+
 ```
-rtl/      pe.v, array_2x2.v, array_4x4.v
-tb/       tb_pe.v, tb_array2x2.v, tb_array_4x4.v
-golden/   golden_4x4.py
-asic/     config.yaml, metrics, layout screenshots
-docs/     diagrams, paper (PDF)
+full-custom/
+  xschem/   schematics (.sch), symbols (.sym) and testbenches (tb_*.sch)
+  magic/    hand-drawn layouts (.mag)
+docs/
+  Systolic_Array_IEEE_Paper.pdf
+  Systolic_Array_Presentation.pdf
+  images/   figures used in this README
+rtl/        Verilog version of the PE and array
+tb/         Verilog testbenches
+golden/     NumPy golden model (golden_4x4.py)
+asic/       LibreLane config and run metrics for the standard-cell version
+docs/layout.png  standard-cell layout screenshot
 ```
+
+## How to open the design
+
+The full-custom files expect the SKY130 PDK and the open-source tools, for example inside the [IIC-OSIC-TOOLS](https://github.com/iic-jku/IIC-OSIC-TOOLS) Docker image.
+
+- **Schematics:** open `full-custom/xschem/array4x4.sch` (or any testbench `tb_*.sch`) in xschem, then Netlist → Simulate.
+- **Layout:** open `full-custom/magic/array4x4.mag` in Magic with the SKY130 tech file.
 
 ## Next steps
-<!-- Keep this honest and short. -->
-- [ ] 2×2 version taped out through Tiny Tapeout (SKY26d shuttle)
-- [ ] Pipelined PE for a higher clock
-- [ ] Zybo demo with Pcam (gesture recognition)
-- [ ] Rover / drone integration
 
+- [ ] Static timing report and side-by-side PPA: hand layout vs. standard-cell version
+- [ ] Faster array: transistor sizing, buffered b lines and a pipelined multiplier
+- [ ] FPGA version on a Zybo Z7-20 for a moving rover project
+
+## Author
+
+**Chad Lucas**
